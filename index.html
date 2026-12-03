@@ -1,147 +1,101 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1 plus MathML 2.0//EN"
-        "HTMLFiles/xhtml-math11-f.dtd">
-
-<!-- Created with the Wolfram Language : www.wolfram.com -->
-
-<html xmlns="http://www.w3.org/1999/xhtml">
+<!DOCTYPE html>
+<html lang="fr">
 <head>
- <title>
-  Untitled
- </title>
- <link href="HTMLFiles/Untitled-1.css" rel="stylesheet" type="text/css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demi-cylindre : période d'oscillation</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--muted:#666;--grid:#ddd;--blue:#1f5fd1;--red:#d12f2f;--card:#f6f6f6}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#eee;--muted:#aaa;--grid:#3a3a3c;--blue:#6aa3ff;--red:#ff7b7b;--card:#2a2a2c}}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0;padding:16px;max-width:700px;margin-inline:auto}
+h1{font-size:1.2rem;margin:0 0 12px}
+.ctl{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;margin:6px 0}
+table{border-collapse:collapse;width:100%;margin:12px 0;background:var(--card);font-size:.9rem}
+td{padding:4px 8px;border-bottom:1px solid var(--grid)}
+td:last-child{text-align:right;white-space:nowrap}
+.leg{font-size:.9rem;margin:4px 0}
+canvas{width:100%;height:auto;display:block}
+</style>
 </head>
+<body>
+<h1>Demi-cylindre : période d'oscillation (roulement sans glissement)</h1>
+<div class="ctl"><label for="R">R (mm)</label><input type="range" id="R" min="20" max="300" step="5" value="100"><output id="Ro"></output></div>
+<div class="ctl"><label for="th">θ₀ (°)</label><input type="range" id="th" min="1" max="60" step="1" value="20"><output id="tho"></output></div>
+<table id="tab"></table>
+<div class="leg"><span style="color:var(--blue)">━ équation complète</span> &nbsp; <span style="color:var(--red)">╍ petits angles</span></div>
+<canvas id="cv" width="960" height="540"></canvas>
+<script>
+const g=9.81, TMAX=4.5, THMAX=60, DT=0.001;
+const $=id=>document.getElementById(id);
+const fmt=(x,d)=>x.toLocaleString('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:0});
 
-<body style="font-size: Floor[110. Inherited]%;">
+function simulate(R,a,th0){
+  const f=(th,w)=>-(R*a*Math.sin(th)*w*w+g*a*Math.sin(th))/(1.5*R*R-2*R*a*Math.cos(th));
+  let th=th0,w=0,t=0,pts=[[0,th0]],t1=null;
+  const n=Math.round(TMAX/DT);
+  for(let i=0;i<n;i++){
+    const k1t=w,k1w=f(th,w);
+    const k2t=w+DT/2*k1w,k2w=f(th+DT/2*k1t,k2t);
+    const k3t=w+DT/2*k2w,k3w=f(th+DT/2*k2t,k3t);
+    const k4t=w+DT*k3w,k4w=f(th+DT*k3t,k4t);
+    const thn=th+DT/6*(k1t+2*k2t+2*k3t+k4t);
+    w+=DT/6*(k1w+2*k2w+2*k3w+k4w);
+    if(t1===null&&th>0&&thn<=0) t1=t+DT*th/(th-thn);
+    th=thn;t+=DT;
+    pts.push([t,th]);
+  }
+  return {pts,T:t1===null?null:4*t1};
+}
 
-<p class="Input">
- <img src="HTMLFiles/Untitled-1_1.png" alt="Untitled-1_1.png" width="4" height="17" style="vertical-align:middle" />
-</p>
+function draw(){
+  const Rmm=+$('R').value, th0=+$('th').value;
+  $('Ro').textContent=Rmm+' mm'; $('tho').textContent=th0+'°';
+  const R=Rmm/1000, a=4*R/(3*Math.PI);
+  const IO=R*R/2, IG=IO-a*a, cA=1.5*R*R-2*R*a, cB=g*a;
+  const w0=Math.sqrt(cB/cA), T0=2*Math.PI/w0;
+  const {pts,T}=simulate(R,a,th0*Math.PI/180);
 
-<p class="Input">
- <img src="HTMLFiles/Untitled-1_2.gif" alt="Untitled-1_2.gif" width="1803" height="2879" style="vertical-align:middle" />
-</p>
+  const rows=[
+    ['1. R',fmt(Rmm,1),'mm'],
+    ['2. a = 4R/(3π)',fmt(a*1000,2),'mm'],
+    ['3. I_O/m = R²/2',fmt(IO*1e6,1),'mm²'],
+    ['4. I_G/m = R²/2 − a²',fmt(IG*1e6,1),'mm²'],
+    ['5. Coef. de θ\'\' = 3R²/2 − 2aR',fmt(cA*1e6,1),'mm²'],
+    ['6. Coef. de θ = g a',fmt(cB,5),'m²/s²'],
+    ['7. ω₀ = √(g a /(3R²/2 − 2aR))',fmt(w0,4),'rad/s'],
+    ['8. T₀ = 2π/ω₀ (petits angles)',fmt(T0,4),'s'],
+    ['9. T = 4 t₁ (équation complète)',T===null?'—':fmt(T,4),'s'],
+    ['10. Écart (T − T₀)/T₀',T===null?'—':fmt(100*(T/T0-1),2),'%']
+  ];
+  $('tab').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
 
-<p class="Print">
- <img src="HTMLFiles/Untitled-1_3.png" alt="Untitled-1_3.png" width="240" height="16" style="vertical-align:middle" />
-</p>
-
-<p class="Print">
- <img src="HTMLFiles/Untitled-1_4.png" alt="Untitled-1_4.png" width="170" height="16" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_5.png" alt="Untitled-1_5.png" width="284" height="18" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_6.png" alt="Untitled-1_6.png" width="189" height="18" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_7.png" alt="Untitled-1_7.png" width="291" height="24" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_8.png" alt="Untitled-1_8.png" width="80" height="37" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_9.png" alt="Untitled-1_9.png" width="298" height="33" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_10.png" alt="Untitled-1_10.png" width="178" height="18" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_11.png" alt="Untitled-1_11.png" width="499" height="33" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_12.png" alt="Untitled-1_12.png" width="292" height="33" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_13.png" alt="Untitled-1_13.png" width="541" height="33" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_14.png" alt="Untitled-1_14.png" width="382" height="20" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_15.png" alt="Untitled-1_15.png" width="674" height="33" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_16.png" alt="Untitled-1_16.png" width="498" height="45" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_17.png" alt="Untitled-1_17.png" width="494" height="33" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_18.png" alt="Untitled-1_18.png" width="314" height="33" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_19.png" alt="Untitled-1_19.png" width="86" height="35" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_20.png" alt="Untitled-1_20.png" width="89" height="34" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_21.png" alt="Untitled-1_21.png" width="127" height="51" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_22.png" alt="Untitled-1_22.png" width="834" height="20" style="vertical-align:middle" />
-</p>
-
-<p class="Print">
- <img src="HTMLFiles/Untitled-1_23.png" alt="Untitled-1_23.png" width="346" height="16" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_24.gif" alt="Untitled-1_24.gif" width="611" height="259" style="vertical-align:middle" />
-</p>
-
-<p class="Print">
- <img src="HTMLFiles/Untitled-1_25.png" alt="Untitled-1_25.png" width="318" height="16" style="vertical-align:middle" />
-</p>
-
-<p class="Print">
- <img src="HTMLFiles/Untitled-1_26.png" alt="Untitled-1_26.png" width="242" height="16" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_27.gif" alt="Graphics:D&amp;eacute;rive de l'&amp;eacute;nergie (doit &amp;ecirc;tre ~ 0)" width="396" height="231" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <img src="HTMLFiles/Untitled-1_28.gif" alt="Graphics:Portrait de phase" width="138" height="746" style="vertical-align:middle" />
-</p>
-
-<p class="Output">
- <script type="text/javascript" src="http://www.wolfram.com/cdf-player/plugin/v2.1/cdfplugin.js"></script>
-<script type="text/javascript">
-var cdf = new cdfplugin();
-cdf.embed('HTMLFiles/Untitled-1_29.cdf', 1718, 1161);
+  const cv=$('cv'),c=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const L=80,Rr=20,Tp=15,B=60;
+  const css=getComputedStyle(document.documentElement);
+  const col=n=>css.getPropertyValue(n).trim();
+  const X=t=>L+(W-L-Rr)*t/TMAX, Y=v=>Tp+(H-Tp-B)*(1-(v+THMAX)/(2*THMAX));
+  c.clearRect(0,0,W,H);
+  c.font='22px system-ui';c.fillStyle=col('--fg');c.strokeStyle=col('--grid');c.lineWidth=1;
+  for(let t=0;t<=TMAX+1e-9;t+=0.5){c.beginPath();c.moveTo(X(t),Tp);c.lineTo(X(t),H-B);c.stroke();c.textAlign='center';c.fillText(fmt(t,1),X(t),H-B+26)}
+  for(let v=-THMAX;v<=THMAX;v+=20){c.beginPath();c.moveTo(L,Y(v));c.lineTo(W-Rr,Y(v));c.stroke();c.textAlign='right';c.fillText(v,L-8,Y(v)+7)}
+  c.textAlign='center';c.fillText('t (s)',(L+W-Rr)/2,H-10);
+  c.save();c.translate(20,(Tp+H-B)/2);c.rotate(-Math.PI/2);c.fillText('θ (°)',0,0);c.restore();
+  c.strokeStyle=col('--fg');c.lineWidth=1.5;c.beginPath();c.moveTo(L,Tp);c.lineTo(L,H-B);c.lineTo(W-Rr,H-B);c.stroke();
+  c.save();c.beginPath();c.rect(L,Tp,W-L-Rr,H-Tp-B);c.clip();
+  // lignes verticales T0 et T
+  c.lineWidth=2;c.setLineDash([3,5]);
+  c.strokeStyle=col('--red');c.beginPath();c.moveTo(X(T0),Tp);c.lineTo(X(T0),H-B);c.stroke();
+  if(T!==null){c.strokeStyle=col('--blue');c.beginPath();c.moveTo(X(T),Tp);c.lineTo(X(T),H-B);c.stroke()}
+  // petits angles
+  c.setLineDash([10,7]);c.strokeStyle=col('--red');c.beginPath();
+  for(let i=0;i<=900;i++){const t=TMAX*i/900,v=th0*Math.cos(w0*t);i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v))}
+  c.stroke();
+  // équation complète
+  c.setLineDash([]);c.lineWidth=3.5;c.strokeStyle=col('--blue');c.beginPath();
+  for(let i=0;i<pts.length;i+=5){const p=pts[i];i?c.lineTo(X(p[0]),Y(p[1]*180/Math.PI)):c.moveTo(X(p[0]),Y(p[1]*180/Math.PI))}
+  c.stroke();c.restore();
+}
+$('R').addEventListener('input',draw);$('th').addEventListener('input',draw);draw();
 </script>
-</p>
-
-
-
-
-<div style="font-family:Helvetica; font-size:11px; width:100%; border:1px none #999999; border-top-style:solid; padding-top:2px; margin-top:20px;">
- <a href="http://www.wolfram.com/language/" style="color:#000; text-decoration:none;">
-  <span style="color:#555555">Created with the Wolfram Language</span> 
- </a>
-</div>
 </body>
-
 </html>
